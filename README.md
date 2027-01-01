@@ -6,19 +6,38 @@ the panel as a DRM display so that a Linux desktop can use it as an additional
 screen; the desktop's display settings control its placement and orientation.
 It also exposes a Linux backlight device for brightness control.
 
-To adjust brightness from the command line, look for `beada_bl-*` under
-`/sys/class/backlight/` (the exact sysfs path may vary). Read that device's
-`max_brightness`, then write a value from 0 to that maximum to its `brightness`
-file, for example: `echo 50 | sudo tee /sys/class/backlight/beada_bl-USB_PATH/brightness`.
-Replace `beada_bl-USB_PATH` with the device name found, and use 50 only if it is
-within the reported range.
-
 ![BeadaPanel USB display](uds-2.png)
 
 This branch targets Linux Mint with a **7.0.0-series kernel**. Kernel driver APIs
 change between releases: other branches of this repository target different
 distributions and kernel versions. Select the branch for your running kernel
 rather than assuming that the default branch will build.
+
+## USB communication
+
+The driver uses USB bulk transfers and two BeadaPanel protocols:
+
+* **Status-Link** uses endpoint 2 OUT for commands and endpoint 2 IN for replies.
+  At probe time the driver requests device information, including firmware
+  version, model identifier, resolution and brightness limits. It also sends
+  backlight changes over this channel.
+* **Panel-Link** supports many media formats (see the [protocol
+  specification](#references)); this DRM driver uses two raw stream format
+  strings. It uses endpoint 1 OUT, sending a start tag describing the stream
+  and dimensions, followed by full-screen 16-bit pixel buffers. It converts
+  the DRM XRGB8888 framebuffer to RGB565 before transmission. Recognised
+  models with firmware version 710 or later use the format string
+  `"image/x-raw, format=BGR16"`; the fallback uses
+  `"video/x-raw, format=RGB16"`. These quoted values are identifiers in the
+  Panel-Link format string, not a description of the original DRM framebuffer
+  format. The transmitted strings also contain dimensions and frame rate.
+
+The source contains the packet layouts and checksum implementation in
+[`src/statusLinkProtocol.c`](src/statusLinkProtocol.c) and
+[`src/panelLinkProtocol.c`](src/panelLinkProtocol.c). These describe what this
+driver sends, not necessarily every operation supported by the device protocol.
+Screen updates are sent as full frames even when only part of the framebuffer
+changes, so performance depends on the panel, USB connection and workload.
 
 ## Display support
 
@@ -67,32 +86,6 @@ other reported monitor identity or timing details should not be treated as
 physical specifications. See the [BeadaPanel wiki](https://elinux.org/BeadaPanel)
 for product information beyond the parameters implemented here.
 
-## USB communication
-
-The driver uses USB bulk transfers and two BeadaPanel protocols:
-
-* **Status-Link** uses endpoint 2 OUT for commands and endpoint 2 IN for replies.
-  At probe time the driver requests device information, including firmware
-  version, model identifier, resolution and brightness limits. It also sends
-  backlight changes over this channel.
-* **Panel-Link** supports many media formats (see the [protocol
-  specification](#references)); this DRM driver uses two raw stream format
-  strings. It uses endpoint 1 OUT, sending a start tag describing the stream
-  and dimensions, followed by full-screen 16-bit pixel buffers. It converts
-  the DRM XRGB8888 framebuffer to RGB565 before transmission. Recognised
-  models with firmware version 710 or later use the format string
-  `"image/x-raw, format=BGR16"`; the fallback uses
-  `"video/x-raw, format=RGB16"`. These quoted values are identifiers in the
-  Panel-Link format string, not a description of the original DRM framebuffer
-  format. The transmitted strings also contain dimensions and frame rate.
-
-The source contains the packet layouts and checksum implementation in
-[`src/statusLinkProtocol.c`](src/statusLinkProtocol.c) and
-[`src/panelLinkProtocol.c`](src/panelLinkProtocol.c). These describe what this
-driver sends, not necessarily every operation supported by the device protocol.
-Screen updates are sent as full frames even when only part of the framebuffer
-changes, so performance depends on the panel, USB connection and workload.
-
 ## Build and install on Linux Mint
 
 Boot the target 7.0.0-series kernel first. The headers must match the running
@@ -129,6 +122,13 @@ Secure Boot may reject an unsigned module; if enabled, sign the module with a
 key enrolled on your system before loading it. This is not a DKMS package:
 after a kernel update, install the matching headers and rebuild and reinstall
 the module for the new kernel, using a compatible branch.
+
+To adjust brightness from the command line, look for `beada_bl-*` under
+`/sys/class/backlight/` (the exact sysfs path may vary). Read that device's
+`max_brightness`, then write a value from 0 to that maximum to its `brightness`
+file, for example: `echo 50 | sudo tee /sys/class/backlight/beada_bl-USB_PATH/brightness`.
+Replace `beada_bl-USB_PATH` with the device name found, and use 50 only if it is
+within the reported range.
 
 ## References
 
