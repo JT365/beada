@@ -6,6 +6,13 @@ the panel as a DRM display so that a Linux desktop can use it as an additional
 screen; the desktop's display settings control its placement and orientation.
 It also exposes a Linux backlight device for brightness control.
 
+To adjust brightness from the command line, look for `beada_bl-*` under
+`/sys/class/backlight/` (the exact sysfs path may vary). Read that device's
+`max_brightness`, then write a value from 0 to that maximum to its `brightness`
+file, for example: `echo 50 | sudo tee /sys/class/backlight/beada_bl-USB_PATH/brightness`.
+Replace `beada_bl-USB_PATH` with the device name found, and use 50 only if it is
+within the reported range.
+
 ![BeadaPanel USB display](uds-2.png)
 
 This branch targets Linux Mint with a **7.0.0-series kernel**. Kernel driver APIs
@@ -28,10 +35,11 @@ device's physical framebuffer format. This can avoid processing on the device,
 such as an extra rotation, improving throughput and reducing latency.
 
 Resolution is shown in the driver's width × height orientation; dimensions
-are the width × height in millimetres reported by the driver, not the overall
-enclosure dimensions.
+are the width × height in millimetres, not the overall enclosure dimensions.
+The 7C dimensions below correct the reversed values currently reported by the
+driver.
 
-| Model | Resolution (pixels) | Display area in driver (mm) |
+| Model | Resolution (pixels) | Display area (mm) |
 | --- | --- | --- |
 | 2 | 480 × 480 | 53 × 53 |
 | 2W | 480 × 480 | 70 × 70 |
@@ -43,7 +51,7 @@ enclosure dimensions.
 | 5S | 480 × 854 | 62 × 110 |
 | 6 | 480 × 1280 | 60 × 161 |
 | 6C, 6S | 1280 × 480 | 161 × 60 |
-| 7C | 800 × 480 | 62 × 110 |
+| 7C | 800 × 480 | 110 × 62 |
 | 7S | 1280 × 400 | 190 × 59 |
 | 8, Y | 480 × 1920 | 54 × 219 |
 | 9, Z | 462 × 1920 | 55 × 226 |
@@ -68,13 +76,15 @@ The driver uses USB bulk transfers and two BeadaPanel protocols:
   version, model identifier, resolution and brightness limits. It also sends
   backlight changes over this channel.
 * **Panel-Link** supports many media formats (see the [protocol
-  specification](#references)); this DRM driver uses only two raw stream
-  formats. It uses endpoint 1 OUT, sending a start tag describing the format
+  specification](#references)); this DRM driver uses two raw stream format
+  strings. It uses endpoint 1 OUT, sending a start tag describing the stream
   and dimensions, followed by full-screen 16-bit pixel buffers. It converts
   the DRM XRGB8888 framebuffer to RGB565 before transmission. Recognised
-  models with firmware version 710 or later use the
-  `image/x-raw, format=BGR16` tag; the fallback uses
-  `video/x-raw, format=RGB16`.
+  models with firmware version 710 or later use the format string
+  `"image/x-raw, format=BGR16"`; the fallback uses
+  `"video/x-raw, format=RGB16"`. These quoted values are identifiers in the
+  Panel-Link format string, not a description of the original DRM framebuffer
+  format. The transmitted strings also contain dimensions and frame rate.
 
 The source contains the packet layouts and checksum implementation in
 [`src/statusLinkProtocol.c`](src/statusLinkProtocol.c) and
