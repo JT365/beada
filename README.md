@@ -67,11 +67,13 @@ The driver uses USB bulk transfers and two BeadaPanel protocols:
   At probe time the driver requests device information, including firmware
   version, model identifier, resolution and brightness limits. It also sends
   backlight changes over this channel.
-* **Panel-Link** uses endpoint 1 OUT for display data. The driver sends a start
-  tag describing the raw image format and dimensions, followed by full-screen
-  16-bit pixel buffers. It converts the DRM XRGB8888 framebuffer to RGB565
-  before transmission. Recognised models with firmware version 710 or later
-  use the `image/x-raw, format=BGR16` tag; the fallback uses
+* **Panel-Link** supports many media formats (see the [protocol
+  specification](#references)); this DRM driver uses only two raw stream
+  formats. It uses endpoint 1 OUT, sending a start tag describing the format
+  and dimensions, followed by full-screen 16-bit pixel buffers. It converts
+  the DRM XRGB8888 framebuffer to RGB565 before transmission. Recognised
+  models with firmware version 710 or later use the
+  `image/x-raw, format=BGR16` tag; the fallback uses
   `video/x-raw, format=RGB16`.
 
 The source contains the packet layouts and checksum implementation in
@@ -117,3 +119,9 @@ Secure Boot may reject an unsigned module; if enabled, sign the module with a
 key enrolled on your system before loading it. This is not a DKMS package:
 after a kernel update, install the matching headers and rebuild and reinstall
 the module for the new kernel, using a compatible branch.
+
+## References
+
+* [Status-Link USB Panel Control Protocol, Rev. 1.3 (PDF)](https://nxelec.com/documents/bp/Status-Link_USB_Panel_Control_Protocol_Rev13.pdf)
+* [Panel-Link USB Media Stream Transport Protocol, Rev. 1.0 (PDF)](https://nxelec.com/documents/bp/Panel-Link_USB_Media_Stream_Transport_Protocol_Rev10.pdf)
+* [BeadaPanel wiki](https://elinux.org/BeadaPanel)
